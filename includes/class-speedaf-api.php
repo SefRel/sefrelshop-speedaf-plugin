@@ -173,15 +173,11 @@ class SpeedafApi
             ],
 
             /*
-             * Keep these aligned with the
-             * Speedaf API documentation for now.
-             *
-             * We can harden TLS after the
-             * sandbox connection is confirmed.
+             * Enforce SSL certificate and hostname verification.
              */
-            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYPEER => true,
 
-            CURLOPT_SSL_VERIFYHOST => false,
+            CURLOPT_SSL_VERIFYHOST => 2,
 
             CURLOPT_CONNECTTIMEOUT => 10,
 
@@ -316,24 +312,15 @@ class SpeedafApi
         ];
 
         /*
-         * --------------------------------------------------------------
-         * Development diagnostics
-         * --------------------------------------------------------------
-         */
+    * --------------------------------------------------------------
+    * Development diagnostics
+    * --------------------------------------------------------------
+    */
 
-        if (
-            defined('WP_DEBUG') &&
-            WP_DEBUG
-        ) {
-
-            $result['url'] = $url;
-
-            $result['json'] = $json;
-
-            $result['payload'] = $payload;
-
-            $result['encrypted'] = $encrypted;
-        }
+    if (defined('WP_DEBUG') && WP_DEBUG) {
+        $result['environment'] = $this->config->getEnvironment();
+        $result['http_status'] = $status;
+    }
 
         return $result;
     }
