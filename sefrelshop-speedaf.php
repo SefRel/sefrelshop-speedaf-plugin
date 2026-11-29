@@ -57,6 +57,10 @@ add_action(
         require_once __DIR__ . '/includes/logistics/class-rate-calculator.php';
         require_once __DIR__ . '/includes/logistics/class-speedaf-zone-resolver.php';
         require_once __DIR__ . '/includes/logistics/class-pickup-location-resolver.php';
+        require_once __DIR__ . '/includes/logistics/class-shipping-package-label.php';
+
+$shipping_package_label = new SefrelShop_Shipping_Package_Label();
+$shipping_package_label->register();
         require_once __DIR__ . '/includes/logistics/class-shipment-splitter.php';
         require_once __DIR__ . '/includes/logistics/class-shipment-pricing.php';
         require_once __DIR__ . '/includes/logistics/class-shipment-item-builder.php';
