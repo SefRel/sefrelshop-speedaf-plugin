@@ -289,55 +289,41 @@ class OrderProcessor
         }
 
 
-        /**
-         * Step 8:
-         * Decode Speedaf response.
-         */
-        $decrypted = null;
+        
+/**
+ * Step 8:
+ * Decode Speedaf response.
+ */
+$decodedData = $result['decoded']['data'] ?? null;
 
+// Support both JSON-object and JSON-string response data.
+if (is_string($decodedData)) {
+    $decodedData = json_decode($decodedData, true);
+}
 
-        if (!empty($result['decrypted'])) {
+if (!is_array($decodedData)) {
+    $decodedData = [];
+}
 
-            if (is_string($result['decrypted'])) {
+/**
+ * Step 9:
+ * Extract Speedaf identifiers.
+ */
+$billCode = null;
+$customerOrderNo = null;
 
-                $decrypted = json_decode(
-                    $result['decrypted'],
-                    true
-                );
+if (!empty($decodedData['billCode'])) {
+    $billCode = sanitize_text_field(
+        $decodedData['billCode']
+    );
+}
 
-            } elseif (is_array($result['decrypted'])) {
+if (!empty($decodedData['customerOrderNo'])) {
+    $customerOrderNo = sanitize_text_field(
+        $decodedData['customerOrderNo']
+    );
+}
 
-                $decrypted = $result['decrypted'];
-            }
-        }
-
-
-        /**
-         * Step 9:
-         * Extract Speedaf identifiers.
-         */
-        $billCode = null;
-
-        $customerOrderNo = null;
-
-
-        if (is_array($decrypted)) {
-
-            if (!empty($decrypted['billCode'])) {
-
-                $billCode = sanitize_text_field(
-                    $decrypted['billCode']
-                );
-            }
-
-
-            if (!empty($decrypted['customerOrderNo'])) {
-
-                $customerOrderNo = sanitize_text_field(
-                    $decrypted['customerOrderNo']
-                );
-            }
-        }
 
 
         /**
