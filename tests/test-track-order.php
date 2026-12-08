@@ -1,114 +1,79 @@
+
 <?php
 
-error_reporting(E_ALL);
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
+/**
+ * Speedaf signature-only UAT tracking test.
+ * This is a read-only request; it does not create a shipment.
+ */
 
-echo "File started<br>";
+error_reporting(E_ALL);
+ini_set('display_errors', '0');
+
+header('Content-Type: text/plain; charset=utf-8');
 
 require_once __DIR__ . '/../includes/class-speedaf-config.php';
-echo "Config loaded<br>";
-
 require_once __DIR__ . '/../includes/class-speedaf-encryption.php';
-echo "Encryption loaded<br>";
-
 require_once __DIR__ . '/../includes/class-speedaf-api.php';
-echo "API loaded<br>";
 
-$config = new SpeedafConfig();
-echo "Config Object Created<br>";
+try {
+    $config = new SpeedafConfig();
 
-$encryptor = new SpeedafEncryption(
-    $config->get('secretKey')
-);
-echo "Encryption Object Created<br>";
-
-$api = new SpeedafApi(
-    $config,
-    $encryptor
-);
-echo "API Object Created<br>";
-
-/**
- * Replaced with an actual billcode number
- * returned by Speedaf after creating an order. You can also use the order number from the test order created in tests/test-create-order.php
- */
-$order = [
-
-    "customerCode" => $config->get('customerCode'),
-
-    "customerOrderNos" => "TEST-1783274442"
-
-];
-
-echo "<h3>Sending Request...</h3>";
-
-$result = $api->post(
-    "/open-api/express/track/customer/order/query",
-    $order
-);
-
-echo "<h3>Request URL</h3>";
-echo "<pre>{$result['url']}</pre>";
-
-echo "<h3>Original JSON</h3>";
-echo "<pre>";
-echo htmlspecialchars($result['json']);
-echo "</pre>";
-
-echo "<h3>Payload Before Encryption</h3>";
-echo "<pre>";
-echo htmlspecialchars($result['payload']);
-echo "</pre>";
-
-echo "<h3>Encrypted Request</h3>";
-echo "<pre>";
-echo htmlspecialchars($result['encrypted']);
-echo "</pre>";
-
-echo "<h3>HTTP Status</h3>";
-echo "<pre>{$result['status']}</pre>";
-
-echo "<h3>cURL Error</h3>";
-echo "<pre>{$result['error']}</pre>";
-
-echo "<h3>Speedaf Response</h3>";
-echo "<pre>";
-echo htmlspecialchars($result['response']);
-echo "</pre>";
-
-/**
- * Automatically decrypt the response
- */
-$response = json_decode($result['response'], true);
-
-if (
-    isset($response['success']) &&
-    $response['success'] === true &&
-    !empty($response['data'])
-) {
-
-    echo "<h3>Decrypted Response</h3>";
-
-    try {
-
-        $decrypted = $encryptor->decrypt(
-            $response['data']
+    // Safety checks: never run this test against production.
+    if ($config->getEnvironment() !== 'sandbox') {
+        throw new RuntimeException(
+            'Test stopped: environment is not sandbox.'
         );
-
-        echo "<pre>";
-        echo json_encode(
-            json_decode($decrypted, true),
-            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE
-        );
-        echo "</pre>";
-
-    } catch (Exception $e) {
-
-        echo "<pre>";
-        echo $e->getMessage();
-        echo "</pre>";
-
     }
 
+    if ($config->get('request_mode') !== 'signature') {
+        throw new RuntimeException(
+            'Test stopped: request_mode is not signature.'
+        );
+    }
+
+    $encryption = new SpeedafEncryption(
+        $config->get('secretKey')
+    );
+
+    $api = new SpeedafApi($config, $encryption);
+
+    // Existing test waybill used for a read-only tracking query.
+    // This request does not create or modify a shipment.
+    $trackingData = [
+     'mailNoList' => [
+        'NG020003022930'
+     ]
+    ];
+
+    echo "Speedaf UAT Tracking Test\n";
+    echo "Environment: SANDBOX\n";
+    echo "Request mode: SIGNATURE\n";
+    echo "Endpoint: /open-api/express/track/v2/query\n\n";
+
+    $result = $api->post(
+        '/open-api/express/track/v2/query',
+        $trackingData
+    );
+
+    echo "HTTP Status: " . ($result['status'] ?? 'N/A') . "\n";
+    echo "cURL Error: " . ($result['error'] ?? 'None') . "\n";
+    echo "cURL Error Number: " . ($result['curl_errno'] ?? 'N/A') . "\n";
+    echo "API Success: " . (!empty($result['success']) ? 'YES' : 'NO') . "\n\n";
+
+    echo "Speedaf Response:\n";
+
+    if (isset($result['decoded'])) {
+        echo json_encode(
+            $result['decoded'],
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE
+        );
+    } elseif (isset($result['response'])) {
+        echo $result['response'];
+    } else {
+        echo "No response received.";
+    }
+
+} catch (Throwable $e) {
+    http_response_code(500);
+    echo "TEST ERROR: " . $e->getMessage();
 }

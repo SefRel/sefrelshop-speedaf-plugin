@@ -24,3 +24,5 @@ test-zone-smoke-temp.txt
 zone-check.php
 # Speedaf credentials and local configuration
 /config.php
+
+.vscode/sftp.json
