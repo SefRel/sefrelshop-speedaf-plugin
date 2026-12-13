@@ -24,6 +24,8 @@ class OrderBuilder
         $categories = [];
         $totalWeight = 0.0;
         $totalValue = 0.0;
+        $vendorIds = [];
+        $pickupProfiles = [];
 
         /*
          * --------------------------------------------------------------
@@ -189,6 +191,28 @@ class OrderBuilder
 
             $quantity = (int) $item->get_quantity();
 
+            $productId = $product->get_id();
+            $vendorId = function_exists('dokan_get_vendor_by_product')
+                ? (function () use ($productId) {
+                    $vendor = dokan_get_vendor_by_product($productId);
+                    return is_object($vendor) && method_exists($vendor, 'get_id')
+                        ? (int) $vendor->get_id()
+                        : 0;
+                })()
+                : (int) get_post_field('post_author', $productId);
+
+            if ($vendorId <= 0) {
+                throw new InvalidArgumentException(
+                    'Could not identify the vendor for product ' . $productId . '.'
+                );
+            }
+
+            $vendorIds[$vendorId] = true;
+            $pickupProfiles[$vendorId] = $this->resolveVendorPickupProfile(
+                $vendorId,
+                $productId
+            );
+
             if ($quantity <= 0) {
                 continue;
             }
@@ -315,7 +339,17 @@ class OrderBuilder
          * --------------------------------------------------------------
          */
 
+        if (count($vendorIds) !== 1) {
+            throw new InvalidArgumentException(
+                'This order contains products from multiple vendors. Separate vendor shipments must be enabled before booking this order with Speedaf.'
+            );
+        }
+
+        $sender = reset($pickupProfiles);
+
         return [
+
+            'sender' => $sender,
 
             'order_id' => $order->get_id(),
 
