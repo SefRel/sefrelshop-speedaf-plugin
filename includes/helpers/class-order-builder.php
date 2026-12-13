@@ -208,10 +208,9 @@ class OrderBuilder
             }
 
             $vendorIds[$vendorId] = true;
-            $pickupProfiles[$vendorId] = $this->resolveVendorPickupProfile(
-                $vendorId,
-                $productId
-            );
+            $profile = $this->resolveVendorPickupProfile($vendorId, $productId);
+            $profileKey = $vendorId . '|' . $profile['address'] . '|' . $profile['city'] . '|' . $profile['state'];
+            $pickupProfiles[$profileKey] = $profile;
 
             if ($quantity <= 0) {
                 continue;
@@ -339,9 +338,9 @@ class OrderBuilder
          * --------------------------------------------------------------
          */
 
-        if (count($vendorIds) !== 1) {
+        if (count($vendorIds) !== 1 || count($pickupProfiles) !== 1) {
             throw new InvalidArgumentException(
-                'This order contains products from multiple vendors. Separate vendor shipments must be enabled before booking this order with Speedaf.'
+                'This order contains multiple vendors or pickup locations. Separate vendor/pickup shipments must be enabled before booking this order with Speedaf.'
             );
         }
 
@@ -381,4 +380,74 @@ class OrderBuilder
 
         ];
     }
+
+    /**
+     * Resolve complete sender details from Dokan Store Profile.
+     * Product-level pickup metadata overrides profile fields when present.
+     */
+    private function resolveVendorPickupProfile(int $vendorId, int $productId): array
+    {
+        $settings = get_user_meta($vendorId, 'dokan_profile_settings', true);
+        $settings = is_array($settings) ? $settings : [];
+        $address = isset($settings['address']) && is_array($settings['address'])
+            ? $settings['address']
+            : [];
+        $user = get_userdata($vendorId);
+
+        $storeName = trim((string) ($settings['store_name'] ?? ''));
+        if ($storeName === '' && function_exists('dokan_get_store_info')) {
+            $storeInfo = dokan_get_store_info($vendorId);
+            $storeName = trim((string) ($storeInfo['store_name'] ?? ''));
+        }
+
+        $profile = [
+            'name' => $storeName !== '' ? $storeName : trim((string) ($user ? $user->display_name : '')),
+            'company_name' => $storeName,
+            'phone' => trim((string) ($settings['phone'] ?? '')),
+            'email' => trim((string) ($user ? $user->user_email : '')),
+            'country' => strtoupper(trim((string) ($address['country'] ?? 'NG'))),
+            'state' => trim((string) ($address['state'] ?? '')),
+            'city' => trim((string) ($address['city'] ?? '')),
+            'address' => trim(
+                (string) ($address['street_1'] ?? '') . ' ' .
+                (string) ($address['street_2'] ?? '')
+            ),
+        ];
+
+        $overrides = [
+            'name' => '_sefrelshop_speedaf_pickup_name',
+            'phone' => '_sefrelshop_speedaf_pickup_phone',
+            'email' => '_sefrelshop_speedaf_pickup_email',
+            'address' => '_sefrelshop_speedaf_pickup_address',
+            'city' => '_sefrelshop_speedaf_pickup_city',
+            'state' => '_sefrelshop_speedaf_pickup_state',
+            'country' => '_sefrelshop_speedaf_pickup_country',
+        ];
+
+        foreach ($overrides as $field => $metaKey) {
+            $value = trim((string) get_post_meta($productId, $metaKey, true));
+            if ($value !== '') {
+                $profile[$field] = $field === 'country' ? strtoupper($value) : $value;
+            }
+        }
+
+        if ($profile['company_name'] === '') {
+            $profile['company_name'] = $profile['name'];
+        }
+
+        foreach (['name', 'phone', 'email', 'country', 'state', 'city', 'address'] as $field) {
+            if ($profile[$field] === '') {
+                throw new InvalidArgumentException(
+                    sprintf(
+                        'Vendor #%d is missing sender %s in Dokan Store Profile or product pickup settings.',
+                        $vendorId,
+                        $field
+                    )
+                );
+            }
+        }
+
+        return $profile + ['vendor_id' => $vendorId];
+    }
+
 }
