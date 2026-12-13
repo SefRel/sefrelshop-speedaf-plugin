@@ -51,10 +51,13 @@ class SefrelShop_Shipment_Splitter
             $state = $this->normalizeLocation($item['pickup_state']);
             $city  = $this->normalizeLocation($item['pickup_city']);
 
-            $groupKey = $state . '|' . $city;
+            // Never merge different vendors merely because their
+            // pickup city/state match. Each vendor is a distinct sender.
+            $groupKey = (int) $item['vendor_id'] . '|' . $state . '|' . $city;
 
             if (!isset($groups[$groupKey])) {
                 $groups[$groupKey] = [
+                    'vendor_id'    => (int) $item['vendor_id'],
                     'pickup_state' => $state,
                     'pickup_city'  => $city,
                     'items'        => [],
@@ -70,6 +73,7 @@ class SefrelShop_Shipment_Splitter
             $waybills = $this->splitGroupItems($group['items']);
 
             $result[] = [
+                'vendor_id'    => $group['vendor_id'],
                 'pickup_state' => $group['pickup_state'],
                 'pickup_city'  => $group['pickup_city'],
                 'waybills'     => $waybills,
