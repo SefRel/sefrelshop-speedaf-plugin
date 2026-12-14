@@ -83,8 +83,45 @@ class SefrelShop_Shipment_Item_Builder
             $width  = (float) wc_get_dimension($product->get_width(), 'cm');
             $height = (float) wc_get_dimension($product->get_height(), 'cm');
 
+            // Build a stable identity for the actual sender pickup profile.
+            // Distinct street addresses or contact details must never be merged.
+            $settings = get_user_meta($vendorId, 'dokan_profile_settings', true);
+            $settings = is_array($settings) ? $settings : [];
+            $address = isset($settings['address']) && is_array($settings['address'])
+                ? $settings['address']
+                : [];
+            $user = get_userdata($vendorId);
+            $storeName = trim((string) ($settings['store_name'] ?? ''));
+            $sender = [
+                'name' => trim((string) get_post_meta($productId, '_sefrelshop_speedaf_pickup_name', true))
+                    ?: ($storeName ?: trim((string) ($user ? $user->display_name : ''))),
+                'company_name' => $storeName,
+                'phone' => trim((string) get_post_meta($productId, '_sefrelshop_speedaf_pickup_phone', true))
+                    ?: trim((string) ($settings['phone'] ?? '')),
+                'email' => trim((string) get_post_meta($productId, '_sefrelshop_speedaf_pickup_email', true))
+                    ?: trim((string) ($user ? $user->user_email : '')),
+                'address' => trim((string) get_post_meta($productId, '_sefrelshop_speedaf_pickup_address', true))
+                    ?: trim((string) ($address['street_1'] ?? '') . ' ' . (string) ($address['street_2'] ?? '')),
+                'city' => trim((string) get_post_meta($productId, '_sefrelshop_speedaf_pickup_city', true)) ?: $location['city'],
+                'state' => trim((string) get_post_meta($productId, '_sefrelshop_speedaf_pickup_state', true)) ?: $location['state'],
+                'country' => strtoupper(trim((string) get_post_meta($productId, '_sefrelshop_speedaf_pickup_country', true))
+                    ?: strtoupper(trim((string) ($address['country'] ?? 'NG')))),
+            ];
+            $sender['company_name'] = $sender['company_name'] ?: $sender['name'];
+            foreach (['name', 'phone', 'email', 'address', 'city', 'state', 'country'] as $field) {
+                if ($sender[$field] === '') {
+                    return new WP_Error(
+                        'shipment_sender_profile_incomplete',
+                        sprintf('Vendor #%d has no complete pickup %s for product %d.', $vendorId, $field, $productId)
+                    );
+                }
+            }
+            $pickupProfileKey = hash('sha256', wp_json_encode($sender));
+
             $items[] = [
                 'vendor_id'      => $vendorId,
+                'sender'         => $sender,
+                'pickup_profile_key' => $pickupProfileKey,
                 'product_id'     => $productId,
                 'pickup_state'   => $location['state'],
                 'pickup_city'    => $location['city'],
