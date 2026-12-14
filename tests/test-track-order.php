@@ -51,7 +51,7 @@ try {
     echo "Endpoint: /open-api/express/track/v2/query\n\n";
 
     $result = $api->post(
-        '/open-api/express/track/v2/query',
+        '/open-api/express/track/query',
         $trackingData
     );
 

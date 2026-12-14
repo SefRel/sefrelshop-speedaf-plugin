@@ -193,31 +193,18 @@ public function supports(array $shipment): bool
 
             'acceptAddress' => $shipment['shipping_address'],
 
-            /*
-             * Temporary sender.
-             * Later this will come
-             * from the Dokan vendor.
-             */
-
-            'sendName' => 'SefrelShop Warehouse',
-
-            'sendCompanyName' => 'SefrelShop',
-
-            'sendPhone' => '08011111111',
-
-            'sendMobile' => '08011111111',
-
-            'sendMail' => 'support@sefrelshop.com',
-
-            'sendCountryCode' => 'NG',
-
+            // Sender details are resolved from the vendor's Dokan profile.
+            // OrderBuilder rejects incomplete sender data before API submission.
+            'sendName' => $shipment['sender']['name'],
+            'sendCompanyName' => $shipment['sender']['company_name'],
+            'sendPhone' => $shipment['sender']['phone'],
+            'sendMobile' => $shipment['sender']['phone'],
+            'sendMail' => $shipment['sender']['email'],
+            'sendCountryCode' => $shipment['sender']['country'],
             'sendCountryName' => 'Nigeria',
-
-            'sendProvinceName' => 'Lagos',
-
-            'sendCityName' => 'Lagos',
-
-            'sendAddress' => 'No. 1 Test Street',
+            'sendProvinceName' => $shipment['sender']['state'],
+            'sendCityName' => $shipment['sender']['city'],
+            'sendAddress' => $shipment['sender']['address'],
 
             'deliveryType' => 'DE01',
 
@@ -237,7 +224,14 @@ public function supports(array $shipment): bool
 
             'parcelWeight' => $shipment['total_weight'],
 
-            'goodsQTY' => count($shipment['items']),
+            'goodsQTY' => array_sum(
+                array_map(
+                    static function ($item) {
+                        return (int) ($item['goodsQTY'] ?? 0);
+                    },
+                    $shipment['items']
+                )
+            ),
 
             'piece' => 1,
 
