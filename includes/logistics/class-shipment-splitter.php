@@ -53,13 +53,27 @@ class SefrelShop_Shipment_Splitter
 
             // Never merge different vendors merely because their
             // pickup city/state match. Each vendor is a distinct sender.
-            $groupKey = (int) $item['vendor_id'] . '|' . $state . '|' . $city;
+            $profileKey = isset($item['pickup_profile_key'])
+                ? trim((string) $item['pickup_profile_key'])
+                : '';
+            if ($profileKey === '') {
+                // Legacy callers are isolated by vendor and normalized locality.
+                $profileKey = hash('sha256', implode('|', [
+                    (string) $item['vendor_id'],
+                    $state,
+                    $city,
+                ]));
+            }
+
+            $groupKey = (int) $item['vendor_id'] . '|' . $profileKey;
 
             if (!isset($groups[$groupKey])) {
                 $groups[$groupKey] = [
                     'vendor_id'    => (int) $item['vendor_id'],
                     'pickup_state' => $state,
                     'pickup_city'  => $city,
+                    'pickup_profile_key' => $profileKey,
+                    'sender'       => $item['sender'] ?? null,
                     'items'        => [],
                 ];
             }
@@ -76,6 +90,8 @@ class SefrelShop_Shipment_Splitter
                 'vendor_id'    => $group['vendor_id'],
                 'pickup_state' => $group['pickup_state'],
                 'pickup_city'  => $group['pickup_city'],
+                'pickup_profile_key' => $group['pickup_profile_key'],
+                'sender'       => $group['sender'],
                 'waybills'     => $waybills,
             ];
         }
