@@ -224,7 +224,14 @@ public function supports(array $shipment): bool
 
             'parcelWeight' => $shipment['total_weight'],
 
-            'goodsQTY' => count($shipment['items']),
+            'goodsQTY' => array_sum(
+                array_map(
+                    static function ($item) {
+                        return (int) ($item['goodsQTY'] ?? 0);
+                    },
+                    $shipment['items']
+                )
+            ),
 
             'piece' => 1,
 
