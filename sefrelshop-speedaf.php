@@ -22,6 +22,10 @@ require_once __DIR__ . '/includes/class-speedaf-config.php';
 require_once __DIR__ . '/includes/class-speedaf-encryption.php';
 require_once __DIR__ . '/includes/class-speedaf-api.php';
 
+require_once __DIR__ . '/includes/logistics/class-speedaf-zone-resolver.php';
+require_once __DIR__ . '/includes/logistics/class-pickup-location-resolver.php';
+require_once __DIR__ . '/includes/logistics/class-shipment-splitter.php';
+
 require_once __DIR__ . '/includes/helpers/class-order-builder.php';
 
 require_once __DIR__ . '/includes/logistics/class-shipping-provider.php';
