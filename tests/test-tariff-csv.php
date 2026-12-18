@@ -63,10 +63,10 @@ function makeTariffCsv(array $rows, ?array $header = null): string
 
     // Match the export format, including UTF-8 BOM.
     fwrite($handle, "\xEF\xBB\xBF");
-    fputcsv($handle, $header, ',', '"', '\\');
+    fputcsv($handle, $header, ',', '"', '');
 
     foreach ($rows as $row) {
-        fputcsv($handle, $row, ',', '"', '\\');
+        fputcsv($handle, $row, ',', '"', '');
     }
 
     fclose($handle);

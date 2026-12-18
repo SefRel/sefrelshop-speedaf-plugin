@@ -1,8 +1,4 @@
-
-
 <?php
-
-
 
 if (!defined('ABSPATH')) {
 
@@ -650,7 +646,7 @@ class SpeedafTariffManager
 
 
 
-        $output = fopen('php\://output', 'w');
+        $output = fopen('php://output', 'w');
 
 
 
@@ -900,6 +896,7 @@ class SpeedafTariffManager
 
 
 
+
         if ($handle === false) {
 
             throw new InvalidArgumentException(
@@ -908,6 +905,13 @@ class SpeedafTariffManager
 
             );
 
+        }
+
+         // Remove UTF-8 BOM before CSV parsing.
+        $bom = fread($handle, 3);
+
+        if ($bom !== "\xEF\xBB\xBF") {
+            rewind($handle);
         }
 
 
@@ -930,19 +934,29 @@ class SpeedafTariffManager
 
 
 
-            $prefix = fread($handle, 3);
+           // Skip leading blank lines and locate the first non-empty CSV row.
+            $header = false;
+
+            while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
+                if ($row === [null] || $row === []) {
+                    continue;
+                }
 
 
+                $hasContent = false;
 
-            if ($prefix !== "\xEF\xBB\xBF") {
+                foreach ($row as $cell) {
+                    if (trim((string) $cell) !== '') {
+                        $hasContent = true;
+                        break;
+                    }
+                }
 
-              rewind($handle);
-
+                if ($hasContent) {
+                    $header = $row;
+                    break;
+                }
             }
-
-
-
-            $header = fgetcsv($handle, 0, ',', '"', '');
 
 
 
@@ -955,6 +969,8 @@ class SpeedafTariffManager
                 );
 
             }
+
+
             if ($header !== $expectedHeader) {
                 throw new InvalidArgumentException(
                     'CSV headers do not match the required format.'
